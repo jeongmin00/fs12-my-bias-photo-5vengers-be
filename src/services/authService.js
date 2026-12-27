@@ -29,7 +29,7 @@ const NICKNAME_PREFIX_LENGTH =
 
 const MAX_NICKNAME_ATTEMPTS = 5;
 
-// 토큰 발급 + 저장 공통 함수 (login, oauthLogin, refresh에서 재사용)
+// 토큰 발급 + 저장 공통 함수 (login, oauthLogin에서 재사용)
 // replaceRefreshToken으로 delete, save를 단일 트랜잭션으로 처리
 const issueTokens = async (userId) => {
   const payload = { userId };
@@ -94,7 +94,11 @@ const login = async ({ email, password }) => {
 };
 
 const logout = async (refreshToken) => {
-  await authRepository.deleteRefreshToken(refreshToken);
+  const stored = await authRepository.findRefreshToken(refreshToken);
+  if (!stored) return;
+
+  // 교체된 이전 토큰도 함께 지워 로그아웃 뒤에는 쓸 수 없게 한다
+  await authRepository.deleteRefreshTokensByUserId(stored.userId);
 };
 
 const refresh = async (refreshToken) => {
@@ -132,8 +136,21 @@ const refresh = async (refreshToken) => {
   const user = await authRepository.findUserById(stored.userId);
   if (!user) throw new UnauthorizedError('존재하지 않는 유저입니다.');
 
-  const { accessToken: newAccessToken, refreshToken: newRefreshToken } =
-    await issueTokens(stored.userId);
+  const newRefreshToken = signRefreshToken({ userId: user.id });
+  const result = await authRepository.rotateRefreshToken({
+    userId: user.id,
+    currentToken: refreshToken,
+    newToken: newRefreshToken,
+    expiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRES_MS),
+  });
+
+  if (result === 'NOT_FOUND') throw new InvalidTokenError();
+  if (result === 'REUSED') {
+    console.warn(`[auth] Refresh Token 재사용 감지: userId=${user.id}`);
+    throw new InvalidTokenError(
+      '보안을 위해 로그아웃되었습니다. 다시 로그인해주세요.',
+    );
+  }
 
   return {
     user: {
@@ -143,8 +160,9 @@ const refresh = async (refreshToken) => {
       provider: user.provider,
       createdAt: user.createdAt,
     },
-    accessToken: newAccessToken,
-    refreshToken: newRefreshToken,
+    accessToken: signAccessToken({ userId: user.id }),
+    // 동시에 온 요청에는 Access Token만 준다. 새 쿠키는 먼저 처리된 요청이 이미 보냈다.
+    refreshToken: result === 'ROTATED' ? newRefreshToken : null,
   };
 };
 

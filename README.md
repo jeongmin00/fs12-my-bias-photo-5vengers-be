@@ -42,6 +42,8 @@ Database: PostgreSQL
 - Refresh Token은 HttpOnly Cookie, Access Token은 메모리에 저장하여 XSS 공격 방어
 - 로그인 / OAuth 로그인 / 토큰 재발급 경로를 `issueTokens` 단일 함수로 공통화
 - `replaceRefreshToken` 트랜잭션으로 토큰 삭제 → 저장을 원자적으로 처리하여 중간 장애 시 강제 로그아웃 방지
+- 교체된 Refresh Token이 10초가 지나 다시 오면 탈취로 보고 해당 유저의 토큰을 모두 삭제 (프로젝트 종료 후 추가)
+- 여러 탭이 동시에 재발급을 요청해도 로그인이 유지되도록 유저 행을 잠가 한 요청만 토큰을 교체 (프로젝트 종료 후 추가)
 - DB 존재 확인 → JWT 서명 검증 → userId 교차 검증 순서의 이중 검증으로 토큰 탈취 및 재사용 공격 방어
 
 #### Google OAuth 로그인 기능 구현

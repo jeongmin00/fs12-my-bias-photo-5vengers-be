@@ -52,7 +52,7 @@ const refresh = asyncHandler(async (req, res) => {
     accessToken,
     refreshToken: newRefreshToken,
   } = await authService.refresh(refreshToken);
-  setRefreshTokenCookie(res, newRefreshToken);
+  if (newRefreshToken) setRefreshTokenCookie(res, newRefreshToken);
   res.json({
     success: true,
     message: '토큰이 재발급되었습니다.',
