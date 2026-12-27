@@ -5,6 +5,12 @@ import notificationController from '../controllers/notificationController.js';
 
 const router = Router();
 
+router.post(
+  '/stream-token',
+  authenticate,
+  notificationController.issueStreamToken,
+);
+
 // SSE: 브라우저 EventSource 지원을 위해 별도 sseAuthenticate 사용
 router.get('/stream', sseAuthenticate, notificationController.stream);
 

@@ -1,8 +1,20 @@
 import { asyncHandler } from '../middlewares/asyncHandler.js';
 import { notificationService } from '../services/notificationService.js';
+import { signSseToken } from '../libs/jwt.js';
 import { sseManager } from '../libs/sseManager.js';
 import { AppError } from '../errors/appError.js';
 import { ERROR_CODES } from '../constants/errorCodes.js';
+
+/**
+ * POST /api/notifications/stream-token
+ * SSE 연결에만 쓰는 단기 토큰 발급
+ */
+const issueStreamToken = asyncHandler(async (req, res) => {
+  const { userId } = req.user;
+
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ success: true, data: { streamToken: signSseToken({ userId }) } });
+});
 
 /**
  * GET /api/notifications/stream
@@ -112,6 +124,7 @@ const markAsRead = asyncHandler(async (req, res) => {
 });
 
 export default {
+  issueStreamToken,
   stream,
   getNotifications,
   getUnreadCount,

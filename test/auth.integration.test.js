@@ -148,4 +148,56 @@ describe('인증', { skip: !TEST_DATABASE_URL }, () => {
       assert.equal((await refresh(latest)).status, 401);
     });
   });
+
+  describe('SSE 전용 토큰', () => {
+    const openStream = async (token) => {
+      const controller = new AbortController();
+      const res = await fetch(
+        `${baseUrl}/api/notifications/stream?token=${token}`,
+        { signal: controller.signal },
+      );
+      return { res, close: () => controller.abort() };
+    };
+
+    const issue = async () => {
+      const res = await fetch(`${baseUrl}/api/notifications/stream-token`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${jwt.signAccessToken({ userId: user.id })}`,
+        },
+      });
+      return (await res.json()).data.streamToken;
+    };
+
+    it('발급받은 토큰으로 연결하면 connected 이벤트를 받는다', async () => {
+      const { res, close } = await openStream(await issue());
+      assert.equal(res.status, 200);
+
+      const { value } = await res.body.getReader().read();
+      assert.match(new TextDecoder().decode(value), /event: connected/);
+      close();
+    });
+
+    it('Access Token을 주소에 붙이면 거절한다', async () => {
+      const { res, close } = await openStream(
+        jwt.signAccessToken({ userId: user.id }),
+      );
+      assert.equal(res.status, 401);
+      close();
+    });
+
+    it('SSE 토큰으로 다른 API를 호출할 수 없다', async () => {
+      const res = await fetch(`${baseUrl}/api/notifications/unread-count`, {
+        headers: { authorization: `Bearer ${await issue()}` },
+      });
+      assert.equal(res.status, 401);
+    });
+
+    it('로그인하지 않으면 SSE 토큰을 받을 수 없다', async () => {
+      const res = await fetch(`${baseUrl}/api/notifications/stream-token`, {
+        method: 'POST',
+      });
+      assert.equal(res.status, 401);
+    });
+  });
 });

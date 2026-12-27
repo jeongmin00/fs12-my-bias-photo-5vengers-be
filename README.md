@@ -79,6 +79,7 @@ Database: PostgreSQL
 #### 알림 시스템 개선
 
 - 알림 생성과 SSE 전송을 `createAndSend` 단일 함수로 통합하여 트리거 로직 단순화
+- SSE 주소에는 Access Token 대신 30초짜리 SSE 전용 토큰을 사용 (프로젝트 종료 후 추가)
 - `preventDuplicate` 옵션으로 동일 `(userId, type, targetId)` 조합의 중복 알림 방지
 - 교환 승인 시 나머지 대기 제안자에게 자동 거절 알림 전송
 - `Promise.allSettled`를 활용한 병렬 처리로 일부 실패 상황에서도 나머지 알림 발송 보장
